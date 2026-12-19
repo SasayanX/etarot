@@ -3,42 +3,8 @@ import type React from "react"
  * 画像関連のユーティリティ関数
  */
 
-// カード画像のURLを取得する関数
-export function getCardImageUrl(cardId: number): string {
-  try {
-    // 大アルカナ（0-21）
-    if (cardId >= 0 && cardId <= 21) {
-      return `/tarot-cards/major-arcana-${cardId}.png`
-    }
-
-    // 小アルカナ - ワンド（22-35）
-    if (cardId >= 22 && cardId <= 35) {
-      return `/tarot-cards/wands-${cardId - 22 + 1}.png`
-    }
-
-    // 小アルカナ - カップ（36-49）
-    if (cardId >= 36 && cardId <= 49) {
-      return `/tarot-cards/cups-${cardId - 36 + 1}.png`
-    }
-
-    // 小アルカナ - ソード（50-63）
-    if (cardId >= 50 && cardId <= 63) {
-      return `/tarot-cards/swords-${cardId - 50 + 1}.png`
-    }
-
-    // 小アルカナ - ペンタクル（64-77）
-    if (cardId >= 64 && cardId <= 77) {
-      return `/tarot-cards/pentacles-${cardId - 64 + 1}.png`
-    }
-
-    // フォールバック
-    console.warn(`Invalid card ID: ${cardId}, using placeholder`)
-    return getBackupImageUrlById(cardId)
-  } catch (error) {
-    console.error(`Error in getCardImageUrl for card ID: ${cardId}`, error)
-    return getBackupImageUrlById(cardId)
-  }
-}
+// 占い・ゲーム・先読みで同じカード画像を参照する。
+export { getCardImageUrl } from "@/app/fortune/card-image-urls"
 
 // 画像の読み込みエラーを処理する関数
 export function handleImageError(event: React.SyntheticEvent<HTMLImageElement, Event>, fallbackSrc: string): void {

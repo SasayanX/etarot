@@ -12,7 +12,7 @@ import { useLanguage } from "@/contexts/language-context"
 import { trackGrowthEvent } from "@/utils/growth-events"
 
 export default function Home() {
-  const { showLoginBonus, claimLoginBonus } = useLoginBonus()
+  const { showLoginBonus, claimLoginBonus, dismissLoginBonus } = useLoginBonus()
   const { t } = useLanguage()
   const [canShowLoginBonus, setCanShowLoginBonus] = useState(false)
 
@@ -23,7 +23,9 @@ export default function Home() {
 
   return (
     <div className="py-8 space-y-8">
-      {canShowLoginBonus && showLoginBonus && <LoginBonusModal isOpen={showLoginBonus} onClose={claimLoginBonus} />}
+      {canShowLoginBonus && showLoginBonus && (
+        <LoginBonusModal isOpen={showLoginBonus} onClaim={claimLoginBonus} onClose={dismissLoginBonus} />
+      )}
       
       <div className="text-center space-y-3 px-4">
         <p className="text-sm font-semibold tracking-[0.3em] uppercase text-amber-300">Free Tarot Reading</p>

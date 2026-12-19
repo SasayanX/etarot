@@ -7,6 +7,8 @@ import { memoWithPerformanceMonitoring } from "@/utils/memo-optimizer"
 import LazyImage from "@/components/ui/lazy-image"
 import { optimizeImageUrl } from "@/utils/image-optimization"
 
+const DEFAULT_CARD_BACK = "/default-tarot-card-back.webp"
+
 interface FortuneCardProps {
   card: any
   isReversed?: boolean
@@ -20,7 +22,7 @@ const FortuneCard = memoWithPerformanceMonitoring(
     card,
     isReversed = false,
     initiallyFlipped = false,
-    cardBackImage = "/default-tarot-card-back.jpg",
+    cardBackImage = DEFAULT_CARD_BACK,
     onImageError,
   }: FortuneCardProps) => {
     const [isFlipped, setIsFlipped] = useState(initiallyFlipped)
@@ -38,11 +40,9 @@ const FortuneCard = memoWithPerformanceMonitoring(
 
     // カードバック画像の更新を監視
     useEffect(() => {
-      if (cardBackImage && cardBackImage !== currentCardBack) {
-        setCurrentCardBack(cardBackImage)
-        setBackImageLoaded(false)
-      }
-    }, [cardBackImage, currentCardBack])
+      setCurrentCardBack(cardBackImage || DEFAULT_CARD_BACK)
+      setBackImageLoaded(false)
+    }, [cardBackImage])
 
     const optimizedImageLoad = useCallback((src: string) => {
       return new Promise<void>((resolve, reject) => {
@@ -55,12 +55,12 @@ const FortuneCard = memoWithPerformanceMonitoring(
 
     // カードバック画像のプリロード
     useEffect(() => {
-      optimizedImageLoad(currentCardBack || "/default-tarot-card-back.jpg")
+      optimizedImageLoad(currentCardBack || DEFAULT_CARD_BACK)
         .then(() => setBackImageLoaded(true))
         .catch(() => {
           console.error("カードバック画像の読み込みに失敗しました:", currentCardBack)
-          if (currentCardBack !== "/default-tarot-card-back.jpg") {
-            setCurrentCardBack("/default-tarot-card-back.jpg")
+          if (currentCardBack !== DEFAULT_CARD_BACK) {
+            setCurrentCardBack(DEFAULT_CARD_BACK)
           } else {
             setBackImageLoaded(true)
           }
@@ -156,7 +156,7 @@ const FortuneCard = memoWithPerformanceMonitoring(
           <div className="absolute inset-0 w-full h-full backface-hidden rounded-lg shadow-md overflow-hidden border-2 border-amber-600 bg-purple-900">
             {backImageLoaded ? (
               <img
-                src={currentCardBack || "/default-tarot-card-back.jpg"}
+                src={currentCardBack || DEFAULT_CARD_BACK}
                 alt="Card Back"
                 className="w-full h-full object-cover card-back-image"
                 crossOrigin="anonymous"

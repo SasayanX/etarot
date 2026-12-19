@@ -9,8 +9,8 @@ export const fortuneMessages = {
     en: "Preparing fortune...",
   },
   clickInstruction: {
-    ja: "カードをクリックしてめくってください",
-    en: "Click on the cards to flip them",
+    ja: "カードを選んでめくってください",
+    en: "Tap a card to turn it over",
   },
   readingTitle: {
     ja: "占い結果を読み取り中...",

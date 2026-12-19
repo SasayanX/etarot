@@ -9,6 +9,7 @@ import { Volume2, VolumeX, Mic, MicOff, WalletCardsIcon as Cards } from "lucide-
 import { useSettings } from "@/contexts/settings-context"
 import Link from "next/link"
 import { useLanguage } from "@/contexts/language-context"
+import { analyticsConfigured, analyticsEnabled, setAnalyticsEnabled } from "@/utils/growth-events"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 export default function SettingsPage() {
@@ -18,16 +19,16 @@ export default function SettingsPage() {
     textToSpeechEnabled,
     toggleTextToSpeech,
     testSpeech,
-    includeMinorArcanaInFortune,
-    toggleMinorArcanaInFortune,
     includeMinorArcanaInGames,
     toggleMinorArcanaInGames,
   } = useSettings()
 
   const { language, setLanguage, t } = useLanguage()
   const [isMounted, setIsMounted] = useState(false)
+  const [analytics, setAnalytics] = useState(false)
 
   useEffect(() => {
+    setAnalytics(analyticsEnabled())
     setIsMounted(true)
   }, [])
 
@@ -152,6 +153,33 @@ export default function SettingsPage() {
           <CardFooter className="text-xs text-gray-400 pt-0">{t("settings.cards.note")}</CardFooter>
         </Card>
 
+        {analyticsConfigured && (
+          <Card className="border-purple-700 bg-gray-900/60">
+            <CardHeader>
+              <div className="flex items-center justify-between gap-3">
+                <Label htmlFor="analytics-toggle" className="text-amber-400">
+                  {language === "en" ? "Share usage statistics" : "利用状況の分析に協力する"}
+                </Label>
+                <Switch
+                  id="analytics-toggle"
+                  checked={analytics}
+                  onCheckedChange={(enabled) => {
+                    setAnalyticsEnabled(enabled)
+                    setAnalytics(analyticsEnabled())
+                  }}
+                />
+              </div>
+              <CardDescription className="text-gray-300">
+                {language === "en"
+                  ? "Allow Google Analytics to measure home visits, reading types, starts and completions, and ForLove link views and taps. You can turn this off anytime."
+                  : "ホームの表示、占いの種類・開始・完了、ForLoveの案内表示とタップをGoogle Analyticsで集計します。いつでもオフにできます。"}
+              </CardDescription>
+              <Link href="/privacy" className="text-sm text-purple-200 underline">
+                {language === "en" ? "Privacy policy" : "プライバシーポリシー"}
+              </Link>
+            </CardHeader>
+          </Card>
+        )}
         <div className="flex justify-center">
           <Link href="/">
             <Button variant="ghost" className="text-gray-400 hover:text-purple-300">

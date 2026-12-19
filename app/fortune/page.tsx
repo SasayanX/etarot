@@ -40,6 +40,8 @@ interface ShuffleCard {
   animationType: number
 }
 
+const intentByType: Record<string, string> = { decision: "reply", love: "feelings", daily: "today" }
+
 export default function FortunePage() {
   const { language, t } = useLanguage()
 
@@ -93,12 +95,15 @@ export default function FortunePage() {
   const [errorDetails, setErrorDetails] = useState<string | null>(null)
   const shuffleTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const recoveryTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const readingTimeoutRef = useRef<NodeJS.Timeout | null>(null)
+  const reviewTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   const initialIntentHandledRef = useRef(false)
   const [canSkipShuffle, setCanSkipShuffle] = useState(false)
   const currentFortuneTypeRef = useRef<string | null>(null)
   const entryIntentRef = useRef<string | null>(null)
   const [cardBackImage, setCardBackImage] = useState<string>(getCardBackImage())
   const [entryIntent, setEntryIntent] = useState<string | null>(null)
+  const activeType = fortuneTypesList.find((type) => type.id === selectedFortuneType)
 
   useEffect(() => {
     trackGrowthEvent("fortune_view")
@@ -112,14 +117,9 @@ export default function FortunePage() {
     const intent = params.get("intent")
     const validTypes = new Set(fortuneTypesList.map((item) => item.id))
 
-    if (intent) {
-      entryIntentRef.current = intent
-      setEntryIntent(intent)
-    }
-
     if (type && validTypes.has(type)) {
       initialIntentHandledRef.current = true
-      selectFortuneType(type, intent || "direct_link")
+      selectFortuneType(type, intent && intentByType[type] === intent ? intent : "direct_link")
     }
   }, [fortuneTypesList])
 
@@ -157,6 +157,8 @@ export default function FortunePage() {
       if (recoveryTimeoutRef.current) {
         clearTimeout(recoveryTimeoutRef.current)
       }
+      if (readingTimeoutRef.current) clearTimeout(readingTimeoutRef.current)
+      if (reviewTimeoutRef.current) clearTimeout(reviewTimeoutRef.current)
     }
   }, [])
 
@@ -210,8 +212,9 @@ export default function FortunePage() {
     }
   }
 
-  const selectFortuneType = (typeId: string, sourceIntent = entryIntent || "menu") => {
+  const selectFortuneType = (typeId: string, sourceIntent = "menu") => {
     entryIntentRef.current = sourceIntent
+    setEntryIntent(sourceIntent)
     trackGrowthEvent("fortune_start", { type: typeId, intent: sourceIntent })
 
     // 今日の運勢が選択された時にAndroid広告インターフェースを呼び出し
@@ -327,7 +330,7 @@ export default function FortunePage() {
       }
 
       if (updatedFlippedCards.length === cards.length) {
-        setTimeout(() => {
+        readingTimeoutRef.current = setTimeout(() => {
           setIsReading(true)
           generateReading()
         }, 1000)
@@ -340,6 +343,15 @@ export default function FortunePage() {
       stopSpeaking()
     }
 
+    if (reviewTimeoutRef.current) clearTimeout(reviewTimeoutRef.current)
+    entryIntentRef.current = null
+    setEntryIntent(null)
+    const url = new URL(window.location.href)
+    if (url.searchParams.has("type") || url.searchParams.has("intent")) {
+      url.searchParams.delete("type")
+      url.searchParams.delete("intent")
+      window.history.replaceState(null, "", url)
+    }
     setSelectedFortuneType(null)
     currentFortuneTypeRef.current = null
     setCards([])
@@ -356,7 +368,7 @@ export default function FortunePage() {
     if (selectedFortuneType) {
       setCardLoadError(false)
       setErrorDetails(null)
-      selectFortuneType(selectedFortuneType)
+      selectFortuneType(selectedFortuneType, entryIntent || "menu")
     }
   }
 
@@ -427,7 +439,7 @@ export default function FortunePage() {
           cards: cardReadings.length,
           completionCount,
         })
-        setTimeout(() => requestReviewAfterPositiveMoment(), 1200)
+        reviewTimeoutRef.current = setTimeout(requestReviewAfterPositiveMoment, 1200)
       }
 
       // 読み上げ機能
@@ -516,8 +528,8 @@ export default function FortunePage() {
       )}
 
       <div className="text-center space-y-2">
-        <h1 className="text-3xl font-bold text-amber-400">{getIntentTitle(entryIntent) || t("fortune.title")}</h1>
-        <p className="text-xl text-purple-300">{getIntentDescription(entryIntent) || t("fortune.subtitle")}</p>
+        <h1 className="text-3xl font-bold text-amber-400">{getIntentTitle(entryIntent) || activeType?.name || t("fortune.title")}</h1>
+        <p className="text-xl text-purple-300">{getIntentDescription(entryIntent) || activeType?.description || t("fortune.subtitle")}</p>
       </div>
 
       {!selectedFortuneType ? (
@@ -540,7 +552,7 @@ export default function FortunePage() {
                 </p>
               </CardContent>
               <CardFooter>
-                <Button className="w-full bg-purple-700 hover:bg-purple-600">
+                <Button className="w-full bg-purple-700 hover:bg-purple-600 text-white">
                   {language === "en" ? fortuneMessages.selectButton.en : fortuneMessages.selectButton.ja}
                 </Button>
               </CardFooter>
@@ -661,7 +673,7 @@ export default function FortunePage() {
         <div className="space-y-8">
           <div className="bg-gray-900/60 backdrop-blur-sm rounded-lg p-4 md:p-6 border border-purple-700 max-w-4xl mx-auto">
             <h2 className="text-2xl font-bold text-amber-400 mb-6">
-              {language === "en" ? fortuneMessages.readingTitle.en : fortuneMessages.readingTitle.ja}
+              {language === "en" ? "Your reading" : "占い結果"}
             </h2>
 
             <div className="space-y-6 mb-8">
@@ -702,7 +714,7 @@ export default function FortunePage() {
                       {language === "ja" && (
                         <div className="mb-4 rounded-lg border border-amber-400/40 bg-amber-400/10 p-4">
                           <p className="text-sm font-semibold text-amber-300 mb-2">今のあなたへ</p>
-                          <p className="text-white leading-relaxed">{getPopReading(card, entryIntentRef.current)}</p>
+                          <p className="text-white leading-relaxed">{getPopReading(card, entryIntent, selectedFortuneType)}</p>
                         </div>
                       )}
                       <p className="text-white">{card.reading}</p>
@@ -777,7 +789,7 @@ export default function FortunePage() {
           </div>
 
           <div className="flex justify-center">
-            <Button className="bg-purple-700 hover:bg-purple-600" onClick={resetFortune}>
+            <Button className="bg-purple-700 hover:bg-purple-600 text-white" onClick={resetFortune}>
               {language === "en" ? fortuneMessages.newReading.en : fortuneMessages.newReading.ja}
             </Button>
           </div>
@@ -829,7 +841,7 @@ function getIntentDescription(intent: string | null) {
   }
 }
 
-function getPopReading(card: any, intent: string | null) {
+function getPopReading(card: any, intent: string | null, type: string) {
   const cardName = card?.name || "このカード"
   const position = card?.position || ""
   const reversed = Boolean(card?.isReversed)
@@ -875,7 +887,7 @@ function getPopReading(card: any, intent: string | null) {
       : `今日は小さく動くほど流れが良くなりそう。${cardName}は「${cardTone}」と出ています。考えすぎる前にひとつだけ行動してみて。`
   }
 
-  if (position.includes("恋") || position.includes("過去") || position.includes("現在") || position.includes("未来")) {
+  if (type === "love") {
     return reversed
       ? `今は気持ちが少し絡まりやすい時。${cardName}は「${cardTone}」と出ています。相手の反応を一拍置いて見ると楽になります。`
       : `恋の流れは、ゆっくり動いています。${cardName}は「${cardTone}」と出ています。自然に話せる空気を作るのが良さそうです。`

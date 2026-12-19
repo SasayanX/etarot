@@ -30,8 +30,10 @@ type SettingsContextType = {
 
 const SettingsContext = createContext<SettingsContextType | undefined>(undefined)
 
-// SOUND_FILES の定義
-const SOUND_FILES: Record<SoundType, string> = {
+// public/sounds にMP3を配置した環境だけ有効化。通常は内蔵の効果音を使う。
+const useSoundFiles = process.env.NEXT_PUBLIC_USE_SOUND_FILES === "true"
+type SoundEffect = Exclude<SoundType, "correct" | "incorrect">
+const SOUND_FILES: Record<SoundEffect, string> = {
   flip: "/sounds/card-flip.mp3",
   shuffle: "/sounds/card-shuffle.mp3",
   match: "/sounds/card-match.mp3",
@@ -41,13 +43,12 @@ const SOUND_FILES: Record<SoundType, string> = {
 }
 
 // 代替音声ファイル（ブラウザ内で生成）
-const generateBeepSound = (frequency = 440, duration = 300, volume = 0.5, type = "sine"): AudioBuffer | null => {
+const generateBeepSound = (audioContext: AudioContext, frequency = 440, duration = 300, volume = 0.5, type = "sine"): AudioBuffer | null => {
   if (typeof window === "undefined" || !window.AudioContext) {
     return null
   }
 
   try {
-    const audioContext = new window.AudioContext()
     const buffer = audioContext.createBuffer(1, audioContext.sampleRate * (duration / 1000), audioContext.sampleRate)
     const channel = buffer.getChannelData(0)
 
@@ -70,7 +71,7 @@ const generateBeepSound = (frequency = 440, duration = 300, volume = 0.5, type =
         const randomValue = Math.random() * 2 - 1
         if (i > 0) {
           // 前のサンプルとの平均を取ることで滑らかにする
-          channel[i] = ((randomValue + channel[i - 1]) / 2) * volume
+          channel[i] = ((randomValue + (channel[i - 1] ?? 0)) / 2) * volume
         } else {
           channel[i] = randomValue * volume
         }
@@ -85,17 +86,17 @@ const generateBeepSound = (frequency = 440, duration = 300, volume = 0.5, type =
     }
 
     // フェードイン
-    const fadeInSamples = audioContext.sampleRate * 0.05 // 50ms
+    const fadeInSamples = Math.min(buffer.length, Math.round(audioContext.sampleRate * 0.05))
     for (let i = 0; i < fadeInSamples; i++) {
       const fadeInFactor = i / fadeInSamples
-      channel[i] *= fadeInFactor
+      channel[i] = (channel[i] ?? 0) * fadeInFactor
     }
 
     // フェードアウト
-    const fadeOutSamples = audioContext.sampleRate * 0.1 // 100ms
+    const fadeOutSamples = Math.min(buffer.length, Math.round(audioContext.sampleRate * 0.1))
     for (let i = buffer.length - fadeOutSamples; i < buffer.length; i++) {
       const fadeOutFactor = (buffer.length - i) / fadeOutSamples
-      channel[i] *= fadeOutFactor
+      channel[i] = (channel[i] ?? 0) * fadeOutFactor
     }
 
     return buffer
@@ -106,7 +107,7 @@ const generateBeepSound = (frequency = 440, duration = 300, volume = 0.5, type =
 }
 
 // FALLBACK_SOUNDS の定義
-const FALLBACK_SOUNDS: Record<SoundType, { frequency: number; duration: number; type: string }> = {
+const FALLBACK_SOUNDS: Record<SoundEffect, { frequency: number; duration: number; type: string }> = {
   flip: { frequency: 800, duration: 100, type: "sine" },
   shuffle: { frequency: 220, duration: 600, type: "smooth" },
   match: { frequency: 600, duration: 200, type: "sine" },
@@ -128,14 +129,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const previousPathname = useRef<string | null>(null)
 
   // 音声キャッシュをrefで保持
-  const audioCache = useRef<Record<SoundType, HTMLAudioElement | null>>({
-    flip: null,
-    shuffle: null,
-    match: null,
-    success: null,
-    wrong: null,
-    whistle: null,
-  })
+  const audioCache = useRef<Partial<Record<SoundType, HTMLAudioElement | null>>>({})
 
   // AudioContextの参照を保持
   const audioContextRef = useRef<AudioContext | null>(null)
@@ -319,6 +313,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     return () => {
       if (audioContextRef.current) {
         audioContextRef.current.close().catch(console.error)
+        audioContextRef.current = null
       }
     }
   }, [])
@@ -404,7 +399,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof window === "undefined") return
 
-    // Import the getCardImageUrl function
+    // ホームや占いでは表示対象だけを読み込む。まとめて使うゲームでのみ先読みする。
+    if (!pathname.startsWith("/game/")) {
+      setImagesLoaded(true)
+      return
+    }
+    setImagesLoaded(false)
     import("@/utils/image-utils").then(({ getCardImageUrl }) => {
       // 大アルカナの画像パスを生成 - Vercel Blob Storage URLsを使用
       const tarotImagePaths = Array.from({ length: 22 }, (_, i) => getCardImageUrl(i))
@@ -425,12 +425,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
       loadImages()
     })
-  }, [])
+  }, [pathname])
 
   // 音声ファイルをプリロード
   useEffect(() => {
     if (typeof window === "undefined") return
 
+    if (!useSoundFiles) {
+      setAudioLoaded(true)
+      return
+    }
     console.log("効果音のプリロードを開始...")
     let loadedCount = 0
     const totalSounds = Object.keys(SOUND_FILES).length
@@ -536,84 +540,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
     const ctx = audioContextRef.current
 
-    // soundTypeのマッピングを追加
-    let mappedSoundType = soundType
-    if (soundType === "incorrect") mappedSoundType = "wrong"
-    if (soundType === "correct") mappedSoundType = "success"
-
-    const settings = FALLBACK_SOUNDS[mappedSoundType as keyof typeof FALLBACK_SOUNDS]
-
-    // settingsが存在しない場合のフォールバック
-    if (!settings) {
-      console.warn(`未定義の音声タイプです: ${soundType}、デフォルト音を使用します`)
-      // デフォルトの設定を使用
-      const defaultSettings = {
-        frequency: 440,
-        duration: 300,
-        type: "sine",
-      }
-
-      try {
-        // シャッフル音の場合は特別な処理
-        if (mappedSoundType === "shuffle") {
-          // 複数の音を組み合わせてカードシャッフルのような音を作る
-          const duration = settings.duration / 1000 // 秒に変換
-
-          // 複数の短い音を連続して鳴らす
-          for (let i = 0; i < 5; i++) {
-            setTimeout(() => {
-              if (!audioContextRef.current) return
-
-              const oscillator = ctx.createOscillator()
-              oscillator.type = "sine"
-              oscillator.frequency.setValueAtTime(settings.frequency + i * 20, ctx.currentTime)
-
-              const gainNode = ctx.createGain()
-              gainNode.gain.setValueAtTime(0.2, ctx.currentTime)
-              gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.1)
-
-              oscillator.connect(gainNode)
-              gainNode.connect(ctx.destination)
-
-              oscillator.start()
-              oscillator.stop(ctx.currentTime + 0.1)
-            }, i * 100)
-          }
-
-          console.log(`改良されたシャッフル音を再生しました`)
-          return
-        }
-
-        // 通常の音声バッファを生成
-        const buffer = generateBeepSound(defaultSettings.frequency, defaultSettings.duration, 0.5, defaultSettings.type)
-        if (!buffer) return
-
-        // 音声ソースを作成
-        const source = ctx.createBufferSource()
-        source.buffer = buffer
-
-        // ゲインノードを作成（音量調整用）
-        const gainNode = ctx.createGain()
-        gainNode.gain.value = 0.5
-
-        // 接続して再生
-        source.connect(gainNode)
-        gainNode.connect(ctx.destination)
-        source.start()
-
-        console.log(`代替音声を再生しました: ${soundType}`)
-      } catch (error) {
-        console.error(`代替音声の再生に失敗しました (${soundType}):`, error)
-      }
-      return
-    }
+    if (ctx.state === "suspended") ctx.resume().catch(console.warn)
+    const mappedSoundType = soundType === "incorrect" ? "wrong" : soundType === "correct" ? "success" : soundType
+    const settings = FALLBACK_SOUNDS[mappedSoundType]
 
     try {
       // シャッフル音の場合は特別な処理
       if (mappedSoundType === "shuffle") {
         // 複数の音を組み合わせてカードシャッフルのような音を作る
-        const duration = settings.duration / 1000 // 秒に変換
-
         // 複数の短い音を連続して鳴らす
         for (let i = 0; i < 5; i++) {
           setTimeout(() => {
@@ -640,7 +574,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       }
 
       // 通常の音声バッファを生成
-      const buffer = generateBeepSound(settings.frequency, settings.duration, 0.5, settings.type)
+      const buffer = generateBeepSound(ctx, settings.frequency, settings.duration, 0.5, settings.type)
       if (!buffer) return
 
       // 音声ソースを作成
@@ -674,10 +608,6 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     const audio = audioCache.current[soundType]
 
     if (!audio) {
-      console.warn(`音声ファイルがロードされていないか、読み込みに失敗しています: ${soundType}`)
-
-      // 代替手段として内蔵の音を再生
-      console.log(`代替手段: 内蔵音を再生します (${soundType})`)
       playFallbackSound(soundType)
       return
     }
@@ -933,7 +863,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         notification.style.borderRadius = "5px"
         notification.style.zIndex = "9999"
         notification.style.maxWidth = "80%"
-        notification.style.textContent = text
+        notification.textContent = text
         document.body.appendChild(notification)
 
         // 数秒後に消す

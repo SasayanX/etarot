@@ -105,7 +105,7 @@
 
 /* カードの裏面デザイン */
 .card-back {
-  background-image: url("/card-back.jpg");
+  background-image: url("/default-tarot-card-back.webp");
   background-size: cover;
   background-position: center;
 }

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react"
 import Image from "next/image"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -5,8 +6,9 @@ import { trackGrowthEvent } from "@/utils/growth-events"
 
 const LYDIA_IMAGE_SRC = "/lydia-reading-message.webp"
 const LYDIA_URL = "https://protarot2.netlify.app/"
-const FORLOVE_MEMBERS_URL = "https://fortunelovers.jp/#members"
-const FORLOVE_GAME_URL = "https://card.fortunelovers.jp/?utm_source=e-tarot&utm_medium=app&utm_campaign=lydia_pilot"
+const FORLOVE_CAMPAIGN = "utm_source=e-tarot&utm_medium=app&utm_campaign=lydia_pilot"
+const FORLOVE_MEMBERS_URL = `https://fortunelovers.jp/?${FORLOVE_CAMPAIGN}&utm_content=members#members`
+const FORLOVE_GAME_URL = `https://card.fortunelovers.jp/?${FORLOVE_CAMPAIGN}&utm_content=card_memory`
 
 interface LydiaMessageProps {
   className?: string
@@ -14,6 +16,18 @@ interface LydiaMessageProps {
 }
 
 export function LydiaMessage({ className, showForLove = false }: LydiaMessageProps) {
+  const linksRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!showForLove || !linksRef.current || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry?.isIntersecting) return
+      observer.disconnect()
+      trackGrowthEvent("forlove_link_view", { source: "daily_result" })
+    }, { rootMargin: "0px 0px -64px 0px" })
+    observer.observe(linksRef.current)
+    return () => observer.disconnect()
+  }, [showForLove])
+
   return (
     <Card className={`bg-gray-900/70 border border-amber-500/60 ${className ?? ""}`}>
       <CardContent className="flex flex-col md:flex-row-reverse items-center gap-6 p-6">
@@ -53,7 +67,7 @@ export function LydiaMessage({ className, showForLove = false }: LydiaMessagePro
               AI占い師リディアの本格鑑定へ
             </Button>
             {showForLove && (
-              <div className="mt-2 flex flex-col items-center gap-1 md:items-start">
+              <div ref={linksRef} className="mt-2 flex flex-col items-center gap-1 md:items-start">
                 {/* WebViewでは通常の遷移をAndroid側の外部ブラウザ処理に渡す。 */}
                 <a
                   href={FORLOVE_MEMBERS_URL}

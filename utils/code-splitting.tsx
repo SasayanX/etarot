@@ -3,7 +3,7 @@
  * 動的インポートと遅延読み込みの最適化
  */
 
-import { ComponentType, lazy, Suspense } from 'react'
+import React, { ComponentType, lazy, Suspense } from 'react'
 import { memoWithPerformanceMonitoring } from './memo-optimizer'
 
 // 遅延読み込み用のローディングコンポーネント
@@ -59,8 +59,7 @@ export function createLazyComponent<T extends ComponentType<any>>(
   const {
     fallback: Fallback = LoadingSpinner,
     errorBoundary = true,
-    preload = false,
-    priority = 'low'
+    preload = false
   } = options
 
   const LazyComponent = lazy(importFn)
@@ -168,13 +167,13 @@ export const LazyComponents = {
 
   // チャートコンポーネント
   Chart: createLazyComponent(
-    () => import('@/components/ui/chart'),
+    () => import('@/components/ui/chart').then(({ ChartContainer }) => ({ default: ChartContainer })),
     { priority: 'low' }
   ),
 
   // モーダルコンポーネント
   LoginBonusModal: createLazyComponent(
-    () => import('@/components/login-bonus-modal'),
+    () => import('@/components/login-bonus-modal').then(({ LoginBonusModal }) => ({ default: LoginBonusModal })),
     { priority: 'low' }
   ),
 }
@@ -308,7 +307,7 @@ export const BundleAnalyzer = {
   },
 
   // バンドルサイズの推定
-  estimateBundleSize(importFn: () => Promise<any>) {
+  estimateBundleSize(_importFn: () => Promise<any>) {
     // 実際の実装では、webpack-bundle-analyzerを使用
     return {
       estimated: 'unknown',

@@ -101,27 +101,27 @@ export function getCardImageUrl(cardId: number): string {
   try {
     // 大アルカナ（0-21）
     if (cardId >= 0 && cardId <= 21) {
-      return majorArcanaImageUrls[cardId]
+      return majorArcanaImageUrls[cardId] ?? "/placeholder.svg"
     }
 
     // 小アルカナ - ワンド（22-35）
     if (cardId >= 22 && cardId <= 35) {
-      return wandsImageUrls[cardId - 22]
+      return wandsImageUrls[cardId - 22] ?? "/placeholder.svg"
     }
 
     // 小アルカナ - カップ（36-49）
     if (cardId >= 36 && cardId <= 49) {
-      return cupsImageUrls[cardId - 36]
+      return cupsImageUrls[cardId - 36] ?? "/placeholder.svg"
     }
 
     // 小アルカナ - ソード（50-63）
     if (cardId >= 50 && cardId <= 63) {
-      return swordsImageUrls[cardId - 50]
+      return swordsImageUrls[cardId - 50] ?? "/placeholder.svg"
     }
 
     // 小アルカナ - ペンタクル（64-77）
     if (cardId >= 64 && cardId <= 77) {
-      return pentaclesImageUrls[cardId - 64]
+      return pentaclesImageUrls[cardId - 64] ?? "/placeholder.svg"
     }
 
     // フォールバック

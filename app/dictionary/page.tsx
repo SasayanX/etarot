@@ -497,10 +497,10 @@ export default function DictionaryPage() {
       <h1 className="text-3xl font-bold text-center text-amber-400 mb-2">{t("dictionary.title")}</h1>
       <p className="text-center text-gray-300 mb-6">{t("dictionary.subtitle")}</p>
 
-      {/* オリジナルのタブデザイン */}
-      <div className="flex mb-6 border-b border-amber-500/50 bg-gray-800/50 rounded-t-lg">
+      {/* スマホでは大・小アルカナを上段、4スートを下段にまとめる。 */}
+      <div className="grid grid-cols-4 md:flex mb-6 border-b border-amber-500/50 bg-gray-800/50 rounded-t-lg">
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`col-span-2 min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "major" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {
@@ -511,7 +511,7 @@ export default function DictionaryPage() {
           {t("dictionary.tab.major")}
         </button>
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`col-span-2 min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "minor" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {
@@ -522,7 +522,7 @@ export default function DictionaryPage() {
           {t("dictionary.tab.minor")}
         </button>
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "wands" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {
@@ -533,7 +533,7 @@ export default function DictionaryPage() {
           {t("dictionary.tab.wands")}
         </button>
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "cups" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {
@@ -544,7 +544,7 @@ export default function DictionaryPage() {
           {t("dictionary.tab.cups")}
         </button>
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "swords" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {
@@ -555,7 +555,7 @@ export default function DictionaryPage() {
           {t("dictionary.tab.swords")}
         </button>
         <button
-          className={`px-4 py-2 text-lg font-medium transition-colors ${
+          className={`min-h-11 py-2 text-xs min-[360px]:text-sm md:px-3 md:text-base lg:text-lg font-medium transition-colors ${
             activeTab === "pentacles" ? "text-white border-b-2 border-amber-400 bg-amber-600" : "text-gray-300 hover:text-white hover:bg-gray-700"
           }`}
           onClick={() => {

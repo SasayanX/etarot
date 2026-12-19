@@ -2,21 +2,19 @@
 import { useState, useRef } from "react"
 import { useEffect } from "react"
 
-import { useShop } from "@/contexts/shop-context"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { motion } from "framer-motion"
 import { Gift, Sparkles } from "lucide-react"
 import confetti from "canvas-confetti"
-import { formatDateKey } from "@/utils/date-key"
 
 interface LoginBonusModalProps {
   isOpen: boolean
+  onClaim: (amount: number) => boolean
   onClose: () => void
 }
 
-export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
-  const { addPoints } = useShop()
+export function LoginBonusModal({ isOpen, onClaim, onClose }: LoginBonusModalProps) {
   const [showConfetti, setShowConfetti] = useState(false)
   const [collected, setCollected] = useState(false)
   const isCollectingRef = useRef(false)
@@ -47,7 +45,7 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
   }
 
   // WebView対応の豪華なconfetti実装
-  const safeRunConfetti = () => {
+  const safeRunConfetti = (): void | (() => void) => {
     try {
       if (isWebView()) {
         // WebView環境では独自の豪華なconfettiエフェクトを使用
@@ -99,12 +97,12 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
               this.x = Math.random() * canvas.width
               this.y = Math.random() * canvas.height * 0.3 - canvas.height * 0.3 // 画面上部から出現
               this.size = Math.random() * 10 + 5 // より大きなサイズ
-              this.color = colors[Math.floor(Math.random() * colors.length)]
+              this.color = colors[Math.floor(Math.random() * colors.length)] ?? "#FFD700"
               this.speedY = Math.random() * 3 + 2 // 落下速度
               this.speedX = Math.random() * 2 - 1 // 横方向の動き
               this.rotation = Math.random() * 360
               this.rotationSpeed = Math.random() * 10 - 5
-              this.shape = shapes[Math.floor(Math.random() * shapes.length)]
+              this.shape = shapes[Math.floor(Math.random() * shapes.length)] ?? "circle"
               this.opacity = 1
               this.gravity = 0.1 + Math.random() * 0.1 // 重力効果
               this.friction = 0.98 // 摩擦
@@ -249,11 +247,13 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
 
             // 全てのパーティクルを更新・描画
             for (let i = particles.length - 1; i >= 0; i--) {
-              particles[i].update()
-              particles[i].draw(ctx)
+              const particle = particles[i]
+              if (!particle) continue
+              particle.update()
+              particle.draw(ctx)
 
               // 透明になったパーティクルを削除
-              if (particles[i].opacity <= 0) {
+              if (particle.opacity <= 0) {
                 particles.splice(i, 1)
               }
             }
@@ -326,8 +326,9 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
 
   useEffect(() => {
     if (isOpen && showConfetti) {
-      safeRunConfetti()
+      return safeRunConfetti()
     }
+    return undefined
   }, [isOpen, showConfetti])
 
   // ボーナス受け取り処理
@@ -337,32 +338,16 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
         return
       }
       isCollectingRef.current = true
+      if (!onClaim(BONUS_AMOUNT)) {
+        onClose()
+        return
+      }
 
       // アニメーション開始
       setScale(1.2)
       setRotate(10)
       setTimeout(() => setScale(1), 300)
       setTimeout(() => setRotate(0), 300)
-
-      // まず、ローカル日付ベースで受領状態を即時保存して重複受領を防ぐ
-      if (typeof window !== "undefined") {
-        const today = formatDateKey(new Date())
-        const alreadyClaimed = localStorage.getItem("lastLoginBonusDate") === today
-        if (alreadyClaimed) {
-          setCollected(true)
-          onClose()
-          return
-        }
-        localStorage.setItem("lastLoginBonusDate", today)
-      }
-
-      // TPを追加
-      if (typeof addPoints === "function") {
-        addPoints(BONUS_AMOUNT)
-      } else {
-        console.error("addPoints is not a function", addPoints)
-        throw new Error("addPoints is not a function")
-      }
 
       // confetti効果を表示
       setShowConfetti(true)
@@ -383,11 +368,6 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
       console.error("Error collecting bonus:", error)
       setHasError(true)
       isCollectingRef.current = false
-      // エラーが発生しても閉じられるようにする
-      setTimeout(() => {
-        onClose()
-        setHasError(false)
-      }, 1000)
     }
   }
 
@@ -402,7 +382,9 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
             </DialogTitle>
           </DialogHeader>
           <div className="p-6 text-center">
-            <p className="text-white mb-4">ログインボーナスとして10TPを獲得しました！</p>
+            <p className="text-white mb-4">
+              {collected ? "ログインボーナスとして10TPを獲得しました！" : "保存できませんでした。ホームに戻ってもう一度お試しください。"}
+            </p>
             <Button onClick={onClose} className="bg-amber-600 hover:bg-amber-500">
               閉じる
             </Button>
@@ -456,9 +438,7 @@ export function LoginBonusModal({ isOpen, onClose }: LoginBonusModalProps) {
 
           <div className="p-6 space-y-5 text-white">
             <div className="rounded-2xl bg-black/30 border border-white/10 p-4 text-sm text-purple-100 leading-relaxed">
-              次のログインボーナスまで、
-              <span className="text-amber-300 font-semibold"> 24時間 </span>
-              あります。連続ログインで限定デザインを手に入れましょう。
+              ログインボーナスは毎日0時に更新されます。連続ログインで限定デザインを手に入れましょう。
             </div>
 
             <Button

@@ -66,7 +66,16 @@ temp/
 .analyze/
 
 # Capacitor
-/android/
+# Keep only the hand-written billing code and its tests. Never track signing files.
+/android/**
+!/android/app/
+!/android/app/src/
+!/android/app/src/*/
+!/android/app/src/*/java/
+!/android/app/src/*/java/**/
+!/android/app/src/main/java/com/ryuka/kanau_kiryu/MainActivity.java
+!/android/app/src/main/java/com/ryuka/kanau_kiryu/AdRemovalPurchases.java
+!/android/app/src/test/java/com/ryuka/kanau_kiryu/AdRemovalPurchasesTest.java
 /ios/
 /dist/
 capacitor.config.ts

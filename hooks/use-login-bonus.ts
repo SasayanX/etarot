@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
+import { useShop } from "@/contexts/shop-context"
 import { addSuitToOwned, getOwnedSuits } from "@/utils/card-back-manager"
 import { formatDateKey } from "@/utils/date-key"
 
@@ -8,6 +9,7 @@ const STREAK_STORAGE_KEY = "loginStreak"
 const LAST_LOGIN_KEY = "lastLoginDate"
 const LONGEST_STREAK_KEY = "longestLoginStreak"
 const LOGIN_DAYS_KEY = "loginDays"
+const LAST_BONUS_KEY = "lastLoginBonusDate"
 
 interface StreakReward {
   days: number
@@ -34,13 +36,12 @@ const getDayDifference = (currentKey: string, previousKey: string) => {
   return Math.round(diffMs / (1000 * 60 * 60 * 24))
 }
 
-const updateLoginStreakAndUnlocks = () => {
+const updateLoginStreakAndUnlocks = (todayKey: string) => {
   if (typeof window === "undefined") {
     return { streak: 0, unlocked: [] as string[] }
   }
 
   try {
-    const todayKey = formatDateKey(new Date())
     const lastLoginDate = localStorage.getItem(LAST_LOGIN_KEY)
     let streak = Number.parseInt(localStorage.getItem(STREAK_STORAGE_KEY) || "0", 10) || 0
 
@@ -55,7 +56,6 @@ const updateLoginStreakAndUnlocks = () => {
 
     localStorage.setItem(LAST_LOGIN_KEY, todayKey)
     localStorage.setItem(STREAK_STORAGE_KEY, streak.toString())
-    localStorage.setItem("lastLoginBonusDate", todayKey)
 
     const previousBest = Number.parseInt(localStorage.getItem(LONGEST_STREAK_KEY) || "0", 10) || 0
     if (streak > previousBest) {
@@ -113,6 +113,7 @@ const updateLoginStreakAndUnlocks = () => {
 }
 
 export function useLoginBonus() {
+  const { addPoints } = useShop()
   const [showLoginBonus, setShowLoginBonus] = useState(false)
   const [initialized, setInitialized] = useState(false)
   const [error, setError] = useState<Error | null>(null)
@@ -123,7 +124,7 @@ export function useLoginBonus() {
       if (typeof window === "undefined") return
 
       try {
-        const lastLoginDate = localStorage.getItem("lastLoginBonusDate")
+        const lastLoginDate = localStorage.getItem(LAST_BONUS_KEY)
         const today = formatDateKey(new Date()) // ローカルタイムゾーンを使用
 
         console.log("Last login bonus date:", lastLoginDate)
@@ -159,19 +160,23 @@ export function useLoginBonus() {
     return undefined
   }, [initialized])
 
-  // ログインボーナスを受け取った後の処理
-  const claimLoginBonus = () => {
-    if (typeof window === "undefined") return
+  // 閉じるだけなら日付も連続ログイン数も進めない。
+  const dismissLoginBonus = () => setShowLoginBonus(false)
 
-    try {
-      updateLoginStreakAndUnlocks()
-      setShowLoginBonus(false)
-    } catch (error) {
-      console.error("Error claiming login bonus:", error)
-      // エラーが発生しても閉じる
-      setShowLoginBonus(false)
-      setError(error instanceof Error ? error : new Error(String(error)))
+  const claimLoginBonus = (amount: number) => {
+    const today = formatDateKey(new Date())
+    const previous = localStorage.getItem(LAST_BONUS_KEY)
+    if (previous === today) return false
+
+    // 連打を防ぎ、TPを保存できなかった場合は受け取り可能な状態に戻す。
+    localStorage.setItem(LAST_BONUS_KEY, today)
+    if (!addPoints(amount)) {
+      if (previous === null) localStorage.removeItem(LAST_BONUS_KEY)
+      else localStorage.setItem(LAST_BONUS_KEY, previous)
+      throw new Error("ログインボーナスのTPを保存できませんでした")
     }
+    updateLoginStreakAndUnlocks(today)
+    return true
   }
 
   // エラーをリセットする関数
@@ -182,6 +187,7 @@ export function useLoginBonus() {
   return {
     showLoginBonus,
     claimLoginBonus,
+    dismissLoginBonus,
     error,
     resetError,
     initialized,

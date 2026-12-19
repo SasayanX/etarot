@@ -2,13 +2,12 @@
 
 import type React from "react"
 import { createContext, useContext, useState, useEffect, type ReactNode } from "react"
-import { useToast } from "@/hooks/use-toast"
 import { addSuitToOwned } from "@/utils/card-back-manager"
 
 // ショップのコンテキスト型定義
 interface ShopContextType {
   points: number
-  addPoints: (amount: number) => void
+  addPoints: (amount: number) => boolean
   purchaseSuit: (suitId: string) => { success: boolean; message: string }
   checkCondition: (suitId: string) => boolean
   getHiddenConditionDescription: (suitId: string) => string
@@ -20,7 +19,7 @@ interface ShopContextType {
 // デフォルト値
 const defaultShopContext: ShopContextType = {
   points: 0,
-  addPoints: () => {},
+  addPoints: () => false,
   purchaseSuit: () => ({ success: false, message: "ShopContext not initialized" }),
   checkCondition: () => false,
   getHiddenConditionDescription: () => "条件不明",
@@ -40,7 +39,6 @@ export const ShopProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [points, setPoints] = useState(0)
   const [ownedSuits, setOwnedSuits] = useState<string[]>(["default"])
   const [selectedSuit, setSelectedSuit] = useState("default")
-  const { toast } = useToast()
 
   // 初期化時にローカルストレージからデータを読み込む
   useEffect(() => {
@@ -121,6 +119,7 @@ export const ShopProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         window.removeEventListener("ownedSuitsChanged", handleOwnedSuitsChanged)
       }
     }
+    return undefined
   }, [])
 
   // ポイントを追加する関数
@@ -146,11 +145,11 @@ export const ShopProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
 
       const newPoints = points + amount
-      setPoints(newPoints)
 
       // ローカルストレージに保存する前に確認
       console.log(`[SHOP DEBUG] Saving to localStorage: tarotPoints = ${newPoints}`)
       localStorage.setItem("tarotPoints", newPoints.toString())
+      setPoints(newPoints)
 
       // 保存後に確認
       const savedValue = localStorage.getItem("tarotPoints")
