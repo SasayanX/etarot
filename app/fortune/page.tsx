@@ -749,7 +749,7 @@ export default function FortunePage() {
               </div>
             )}
 
-            <LydiaMessage className="mt-6" />
+            <LydiaMessage className="mt-6" showForLove={selectedFortuneType === "daily"} />
 
             <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Button
