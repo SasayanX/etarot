@@ -50,7 +50,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="ja" suppressHydrationWarning>
-      <head>
+      <body className={`${inter.className} bg-gradient-to-b from-gray-900 to-purple-950 text-white min-h-screen`}>
         {/* WebView検出用のインラインスクリプト */}
         <Script id="webview-detection" strategy="beforeInteractive">
           {`
@@ -113,8 +113,6 @@ export default function RootLayout({
             })();
           `}
         </Script>
-      </head>
-      <body className={`${inter.className} bg-gradient-to-b from-gray-900 to-purple-950 text-white min-h-screen`}>
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem disableTransitionOnChange>
           <LanguageProvider>
             <SettingsProvider>
