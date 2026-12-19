@@ -66,9 +66,12 @@ temp/
 .analyze/
 
 # Capacitor
-# Keep only the hand-written billing code and its tests. Never track signing files.
+# Keep Gradle settings and billing sources. Local signing files and bundles stay ignored.
 /android/**
+!/android/build.gradle
+!/android/variables.gradle
 !/android/app/
+!/android/app/build.gradle
 !/android/app/src/
 !/android/app/src/*/
 !/android/app/src/*/java/

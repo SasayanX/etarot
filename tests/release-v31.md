@@ -1,4 +1,12 @@
-# 2.5.3（versionCode 30）の確認手順
+# 2.5.3（versionCode 31）の確認手順
+
+## Androidのビルドと署名
+
+Google Playの[自動保護の要件](https://support.google.com/googleplay/android-developer/answer/10183279?hl=ja)に合わせ、ビルド31で最小SDKを23から24へ引き上げた。
+
+1. 既存のCapacitorプロジェクトで、`android/variables.gradle` のSDK設定と `android/app/build.gradle` のバージョンを確認する。Git管理の対象はGradle設定と購入処理のソース・テストで、Androidプロジェクト一式は含まれない。
+2. 署名時はローカルの `android/keystore.properties` に `storeFile`（`android/app` からの相対パス）、`storePassword`、`keyAlias`、`keyPassword` を各行に `キー=値` 形式で設定する。このファイルと鍵、AABはGitに追加しない。デバッグ用の単体テストには署名設定は不要。
+3. `android` で `.\gradlew.bat :app:bundleRelease` を実行する。`bundletool` で提出用AABを検証し、マニフェストの `versionName=2.5.3`、`versionCode=31`、`minSdkVersion=24`、`targetSdkVersion=36` を確認する。`jarsigner` で署名を検証し、`keytool` で前回と同じ署名証明書が使われていることを確認する。
 
 ## Androidの広告削除
 
